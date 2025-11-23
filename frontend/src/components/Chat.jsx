@@ -2,7 +2,8 @@ import axios from 'axios';
 import { useEffect, useRef, useState } from 'react';
 import { detectEmotion, getEmotionColor, getEmotionIcon } from '../utils/emotionDetection';
 
-const API_BASE = 'http://localhost:8000/api';
+// Using Vite proxy - /api/chat is proxied to Django backend (port 8000)
+const API_BASE = '/api';
 
 function Chat({ token }) {
   const [messages, setMessages] = useState([]);

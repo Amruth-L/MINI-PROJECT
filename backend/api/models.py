@@ -105,4 +105,28 @@ class QuestionResponse(models.Model):
     def __str__(self) -> str:
         return f'{self.attempt.child_email} - Q{self.question.order + 1} ({self.is_correct})'
 
-# Create your models here.
+
+class SOSAlert(models.Model):
+    """Stores SOS emergency alerts from children"""
+    child_email = models.EmailField()  # Child who triggered the alert
+    child_name = models.CharField(max_length=255, blank=True)  # Optional child name
+    message = models.TextField(default='Child has triggered SOS alert')
+    context = models.CharField(max_length=50, default='dashboard')  # Where alert was triggered
+    status = models.CharField(
+        max_length=20,
+        choices=[
+            ('active', 'Active'),
+            ('acknowledged', 'Acknowledged'),
+            ('resolved', 'Resolved'),
+        ],
+        default='active'
+    )
+    acknowledged_by = models.JSONField(default=list, blank=True)  # List of parent/teacher emails who acknowledged
+    created_at = models.DateTimeField(auto_now_add=True)
+    acknowledged_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self) -> str:
+        return f'SOS Alert from {self.child_email} at {self.created_at:%Y-%m-%d %H:%M:%S}'

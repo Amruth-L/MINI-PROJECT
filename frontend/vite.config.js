@@ -19,7 +19,7 @@ export default defineConfig({
         changeOrigin: true,
       },
       '/api/sos': {
-        target: 'http://localhost:5001',
+        target: 'http://localhost:8000',
         changeOrigin: true,
       },
       '/api': {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import Chat from '../components/Chat'
 import SOSButton from '../components/SOSButton'
 import { useSOSWebSocket } from '../hooks/useSOSWebSocket'
@@ -151,7 +151,7 @@ function ChildDashboard({ identifier, token }) {
       )}
 
       {/* SOS Button - Always visible for children */}
-      {chatToken && <SOSButton token={chatToken} />}
+      <SOSButton token={chatToken} />
     </div>
   )
 }
@@ -173,9 +173,17 @@ function ParentDashboard({ identifier, token }) {
 
   return (
     <div>
-      <h2 className="mb-6 text-3xl font-bold text-slate-100">
-        Your Child's Progress
-      </h2>
+      <div className="mb-6 flex items-center justify-between">
+        <h2 className="text-3xl font-bold text-slate-100">
+          Your Child's Progress
+        </h2>
+        <Link
+          to="/legal-aid"
+          className="rounded-lg border border-primary/50 bg-primary/10 px-6 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/20 hover:border-primary"
+        >
+          ⚖ Legal Aid
+        </Link>
+      </div>
       <ParentProgress identifier={identifier} />
       
       {/* SOS Alert Modal */}
@@ -227,9 +235,17 @@ function TeacherDashboard({ identifier, token }) {
 
   return (
     <div>
-      <h2 className="mb-6 text-3xl font-bold text-slate-100">
-        All Students' Progress
-      </h2>
+      <div className="mb-6 flex items-center justify-between">
+        <h2 className="text-3xl font-bold text-slate-100">
+          All Students' Progress
+        </h2>
+        <Link
+          to="/legal-aid"
+          className="rounded-lg border border-primary/50 bg-primary/10 px-6 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/20 hover:border-primary"
+        >
+          ⚖ Legal Aid
+        </Link>
+      </div>
       <TeacherProgress identifier={identifier} />
       
       {/* SOS Alert Modal */}

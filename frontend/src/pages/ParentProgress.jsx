@@ -7,6 +7,46 @@ function ParentProgress({ identifier }) {
   const [error, setError] = useState(null)
   const [activeChildEmail, setActiveChildEmail] = useState('')
   const [lookupEmail, setLookupEmail] = useState('')
+  const [sosAlerts, setSosAlerts] = useState([])
+  const [showSOSModal, setShowSOSModal] = useState(false)
+  const [selectedAlert, setSelectedAlert] = useState(null)
+  const [shownAlertIds, setShownAlertIds] = useState(new Set())
+
+  // Fetch SOS alerts
+  useEffect(() => {
+    async function fetchSOSAlerts() {
+      try {
+        const role = 'parent'
+        const data = await fetchJson(
+          `/api/sos/alerts?role=${encodeURIComponent(role)}&identifier=${encodeURIComponent(identifier || '')}&status=active`
+        )
+        if (Array.isArray(data)) {
+          setSosAlerts(data)
+          // Show modal for new alerts that haven't been shown yet
+          const newAlerts = data.filter(alert => !shownAlertIds.has(alert.id))
+          if (newAlerts.length > 0 && !showSOSModal) {
+            setSelectedAlert(newAlerts[0])
+            setShowSOSModal(true)
+            setShownAlertIds(prev => new Set([...prev, newAlerts[0].id]))
+            // Play alert sound
+            try {
+              const audio = new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmwhBSuBzvLZiTYIG2m98OSdTQ8OUKjj8LZjHAY4kdfyzHksBSR3x/DdkEAKFF606euoVRQKRp/g8r5sIQUrgc7y2Yk2CBtpvfDknU0PDlCo4/C2YxwGOJHX8sx5LAUkd8fw3ZBAC')
+              audio.play().catch(() => {})
+            } catch (e) {
+              // Ignore audio errors
+            }
+          }
+        }
+      } catch (err) {
+        console.error('Error fetching SOS alerts:', err)
+      }
+    }
+
+    fetchSOSAlerts()
+    // Poll for new alerts every 10 seconds
+    const interval = setInterval(fetchSOSAlerts, 10000)
+    return () => clearInterval(interval)
+  }, [identifier, showSOSModal, shownAlertIds])
 
   // Pre-fill the lookup input with whatever identifier parent used at login
   // Note: Parent identifier is their own email, not the child's email
@@ -87,8 +127,79 @@ function ParentProgress({ identifier }) {
     console.log('Progress items:', progress)
   }
 
+  const handleAcknowledgeAlert = () => {
+    setShowSOSModal(false)
+    setSelectedAlert(null)
+    // In a full implementation, you'd call an API to acknowledge the alert
+  }
+
   return (
     <div className="space-y-6">
+      {/* SOS Alerts Banner */}
+      {sosAlerts.length > 0 && (
+        <div className="rounded-lg border-2 border-red-600 bg-red-900/20 p-4 animate-pulse">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <span className="text-3xl">🆘</span>
+              <div>
+                <h3 className="text-lg font-bold text-red-400">
+                  {sosAlerts.length} Active SOS Alert{sosAlerts.length > 1 ? 's' : ''}
+                </h3>
+                <p className="text-sm text-red-300">
+                  {sosAlerts[0]?.child_email || 'A child'} needs immediate help!
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={() => {
+                setSelectedAlert(sosAlerts[0])
+                setShowSOSModal(true)
+              }}
+              className="px-4 py-2 bg-red-600 text-white rounded-lg font-semibold hover:bg-red-700 transition-colors"
+            >
+              View Alert
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* SOS Alert Modal */}
+      {showSOSModal && selectedAlert && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-sm">
+          <div className="bg-red-900 rounded-2xl border-4 border-red-600 p-8 max-w-lg mx-4 shadow-2xl">
+            <div className="text-center">
+              <div className="text-7xl mb-4 animate-bounce">🆘</div>
+              <h3 className="text-3xl font-bold text-white mb-2">
+                SOS ALERT!
+              </h3>
+              <p className="text-red-100 mb-4 text-lg">
+                {selectedAlert.child_name || selectedAlert.child_email} needs immediate help!
+              </p>
+              <p className="text-red-200 mb-4">
+                {selectedAlert.message}
+              </p>
+              <p className="text-sm text-red-300 mb-6">
+                Time: {new Date(selectedAlert.created_at).toLocaleString()}
+              </p>
+              <div className="flex gap-4">
+                <button
+                  onClick={handleAcknowledgeAlert}
+                  className="flex-1 px-8 py-3 rounded-lg bg-white text-red-600 font-bold text-lg hover:bg-red-50 transition-colors"
+                >
+                  Acknowledge Alert
+                </button>
+                <button
+                  onClick={() => setShowSOSModal(false)}
+                  className="flex-1 px-8 py-3 rounded-lg bg-slate-800 text-white font-bold text-lg hover:bg-slate-700 transition-colors"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-6">
         <h3 className="text-lg font-semibold text-slate-100">
           Lookup your child's progress

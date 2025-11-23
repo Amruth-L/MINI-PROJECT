@@ -14,6 +14,7 @@ from .models import (
     Quiz,
     QuizAttempt,
     RegistrationRequest,
+    SOSAlert,
 )
 
 PLACEHOLDER_ARTICLES = [
@@ -593,4 +594,109 @@ def chat_send(request):
             },
             status=HTTPStatus.INTERNAL_SERVER_ERROR,
         )
+
+
+@csrf_exempt
+@require_POST
+def sos_trigger(request):
+    """Handle SOS emergency alerts from children"""
+    try:
+        payload = json.loads(request.body or '{}')
+    except json.JSONDecodeError:
+        return JsonResponse(
+            {'error': 'Invalid JSON payload.'},
+            status=HTTPStatus.BAD_REQUEST,
+        )
+
+    # Get child identifier from request (could be from session, token, or payload)
+    # For now, we'll get it from the payload or use a default
+    child_email = payload.get('child_email', '').strip()
+    child_name = payload.get('child_name', '').strip()
+    message = payload.get('message', 'Child has triggered SOS alert').strip()
+    context = payload.get('context', 'dashboard').strip()
+
+    # If no child_email provided, try to get from identifier in payload
+    if not child_email:
+        identifier = payload.get('identifier', '').strip()
+        if identifier:
+            # If identifier contains @, use it as email, otherwise append @example.com
+            if '@' in identifier:
+                child_email = identifier
+            else:
+                # For non-email identifiers, create a valid email format
+                child_email = f"{identifier}@example.com"
+        else:
+            return JsonResponse(
+                {'error': 'child_email or identifier is required.'},
+                status=HTTPStatus.BAD_REQUEST,
+            )
+    
+    # Validate email format (basic check)
+    if '@' not in child_email:
+        return JsonResponse(
+            {'error': 'Invalid email format for child_email.'},
+            status=HTTPStatus.BAD_REQUEST,
+        )
+
+    # Create SOS alert
+    alert = SOSAlert.objects.create(
+        child_email=child_email,
+        child_name=child_name,
+        message=message,
+        context=context,
+        status='active',
+    )
+
+    return JsonResponse(
+        {
+            'success': True,
+            'alertId': alert.id,
+            'message': 'SOS alert sent successfully',
+            'alert': {
+                'id': alert.id,
+                'child_email': alert.child_email,
+                'child_name': alert.child_name,
+                'message': alert.message,
+                'context': alert.context,
+                'status': alert.status,
+                'created_at': alert.created_at.isoformat(),
+            }
+        },
+        status=HTTPStatus.OK,
+    )
+
+
+@require_GET
+def sos_alerts(request):
+    """Get SOS alerts for parents/teachers"""
+    role = request.GET.get('role', '').strip().lower()
+    identifier = request.GET.get('identifier', '').strip()
+    status_filter = request.GET.get('status', 'active').strip()
+
+    if not role or not identifier:
+        return JsonResponse(
+            {'error': 'role and identifier are required.'},
+            status=HTTPStatus.BAD_REQUEST,
+        )
+
+    # For now, return all active alerts
+    # In a real system, you'd filter by linked children
+    alerts = SOSAlert.objects.filter(status=status_filter).order_by('-created_at')
+
+    alerts_data = [
+        {
+            'id': alert.id,
+            'child_email': alert.child_email,
+            'child_name': alert.child_name,
+            'message': alert.message,
+            'context': alert.context,
+            'status': alert.status,
+            'acknowledged_by': alert.acknowledged_by,
+            'created_at': alert.created_at.isoformat(),
+            'acknowledged_at': alert.acknowledged_at.isoformat() if alert.acknowledged_at else None,
+        }
+        for alert in alerts
+    ]
+
+    return JsonResponse(alerts_data, safe=False)
 
